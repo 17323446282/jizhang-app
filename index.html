@@ -4463,7 +4463,6 @@ function renderYrTopExpenses(range) {
   var bills = getBillsInRange(formatDateISO(range.start), formatDateISO(range.end))
     .filter(function(b){ return b.type === 'expense'; })
     .sort(function(a,b){ return (parseFloat(b.amount)||0) - (parseFloat(b.amount)||0); })
-    .reverse()
     .slice(0, 500);
 
   if (!bills.length) { tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:#999;padding:24px;">暂无支出记录</td></tr>'; return; }
