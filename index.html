@@ -1315,10 +1315,11 @@ body {
 .yr-charts-row {
   display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
   margin-bottom: 18px;
+  align-items: start;
 }
-.yr-chart-card { min-height: 220px; }
-.yr-bar-wrap { padding:6px 0; }
-.yr-bar-wrap svg { width:100%; height:auto; }
+.yr-chart-card { }
+.yr-bar-wrap { padding:6px 0; overflow-x:auto; }
+.yr-bar-wrap svg { width:100%; height:auto; display:block; }
 
 /* 年度透视表 */
 .yr-pivot-table {
