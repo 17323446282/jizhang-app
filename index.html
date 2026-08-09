@@ -1319,9 +1319,6 @@ body {
 .yr-chart-card { min-height: 220px; }
 .yr-bar-wrap { padding:6px 0; }
 .yr-bar-wrap svg { width:100%; height:auto; }
-.yr-legend { font-size:12px; line-height:1.9; flex:1; min-width:0; }
-.yr-legend-item { display:flex; align-items:center; gap:6px; white-space:nowrap; overflow:hidden;text-overflow:ellipsis; }
-.yr-legend-dot { width:10px;height:10px;border-radius:50%;flex-shrink:0; }
 
 /* 年度透视表 */
 .yr-pivot-table {
@@ -2283,15 +2280,13 @@ input[type="number"] { -moz-appearance: textfield; }
       <div class="card yr-chart-card">
         <div class="card-title">全年收入分类</div>
         <div class="yr-bar-wrap">
-          <svg id="yrIncomePie" viewBox="0 0 380 220"></svg>
-          <div id="yrIncomeLegend" class="yr-legend"></div>
+          <svg id="yrIncomePie" viewBox="0 0 380 120"></svg>
         </div>
       </div>
       <div class="card yr-chart-card">
         <div class="card-title">全年支出分类</div>
         <div class="yr-bar-wrap">
-          <svg id="yrExpensePie" viewBox="0 0 380 260"></svg>
-          <div id="yrExpenseLegend" class="yr-legend"></div>
+          <svg id="yrExpensePie" viewBox="0 0 380 230"></svg>
         </div>
       </div>
     </div>
@@ -4227,8 +4222,8 @@ function renderYrPieCharts(range) {
 }
 
 function drawYrPie(svgId, legendId, bills, categories, isIncome) {
-  var svg = document.getElementById(svgId); var leg = document.getElementById(legendId);
-  if (!svg || !leg) return;
+  var svg = document.getElementById(svgId);
+  if (!svg) return;
   var totals = {};
   categories.forEach(function(c){ totals[c.key] = 0; });
   bills.forEach(function(b){
@@ -4238,22 +4233,24 @@ function drawYrPie(svgId, legendId, bills, categories, isIncome) {
   });
   var data = categories.map(function(c){ return { key:c.key, name:c.name, val:totals[c.key]||0 }; }).filter(function(d){return d.val>0;}).sort(function(a,b){return b.val-a.val;});
 
-  svg.innerHTML = ''; leg.innerHTML = '';
-  if (!data.length) { svg.innerHTML='<text x="190" y="110" text-anchor="middle" fill="#999" font-size="13">暂无数据</text>'; return; }
+  svg.innerHTML = '';
+  if (!data.length) { svg.setAttribute('viewBox','0 0 380 60'); svg.innerHTML='<text x="190" y="34" text-anchor="middle" fill="#999" font-size="13">暂无数据</text>'; return; }
 
   var total = data.reduce(function(s,d){return s+d.val;},0) || 1;
   var colors = ['#D4A0A5','#E8B4A6','#F5C9A8','#C9D8C0','#A7C7D8','#B8A9C9','#D4C5A0','#E0AFA0','#A0C4D4','#C4A0D4',
-                '#d4a0b8','#b8a0d4','#a0bcd4','#c4d4a0','#d4c4a0','#a0d4c4'];
+                '#d4a0b8','#b8a0d4','#a0bcd4','#c4d4a0','#d4c4a0','#a0d4c4','#e0b0c0','#b0c0e0','#c0e0b0','#e0c0b0'];
 
-  // ---- 横向柱状图 ----
-  var W = parseFloat(svg.getAttribute('viewBox').split(' ')[2]) || 380;
-  var H = parseFloat(svg.getAttribute('viewBox').split(' ')[3]) || 220;
-  var padL = 72;   // 左侧类别名空间
-  var padR = 60;   // 右侧金额空间
-  var padT = 12;
-  var padB = 10;
+  // ---- 横向柱状图（紧凑版，整体缩小一倍） ----
+  var W = 380;
+  var barH = 11;            // 原 22 → 减半
+  var gap = 3;             // 间距缩小
+  var padL = 108;          // 左侧类别名 + 百分比
+  var padR = 64;           // 右侧金额空间
+  var padT = 8;
+  var padB = 8;
   var chartW = W - padL - padR;
-  var barH = Math.min(22, (H - padT - padB) / Math.max(data.length, 1) - 4);
+  var H = padT + padB + data.length*(barH+gap);
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
   var maxVal = Math.max.apply(null, data.map(function(d){return d.val;})) || 1;
   var niceMax = ceilNice(maxVal);
 
@@ -4268,21 +4265,18 @@ function drawYrPie(svgId, legendId, bills, categories, isIncome) {
   // 柱子 + 标签
   var barsHtml = '';
   data.forEach(function(d,i){
-    var y = padT + i*(barH+4) + (barH+4)/2 - barH/2;
+    var y = padT + i*(barH+gap);
     var bw = (d.val/niceMax)*chartW;
     if (bw<2 && d.val>0) bw=2;
-    var color = colors[i%colors.length];
-    var barColor = isIncome ? 'rgba(93,202,165,0.7)' : 'rgba(226,75,74,0.65)';
-    // 类别名
-    barsHtml += '<text x="'+(padL-6)+'" y="'+(y+barH/2+4)+'" text-anchor="end" font-size="11" fill="#555">'+escHtml(truncateStr(d.name,6))+'</text>';
+    var barColor = colors[i%colors.length];   // 每类别不同颜色
+    // 左侧：类别名 + 百分比（合并）
+    barsHtml += '<text x="'+(padL-6)+'" y="'+(y+barH/2+4)+'" text-anchor="end" font-size="10" fill="#555">'+escHtml(d.name)+' ('+(d.val*100/total).toFixed(1)+'%)</text>';
     // 柱子（圆角）
     if (d.val>0){
-      barsHtml += '<rect x="'+padL+'" y="'+y+'" width="'+bw+'" height="'+barH+'" rx="3" ry="3" fill="'+barColor+'"/>';
+      barsHtml += '<rect x="'+padL+'" y="'+y+'" width="'+bw+'" height="'+barH+'" rx="2" ry="2" fill="'+barColor+'"/>';
       // 金额标签
-      barsHtml += '<text x="'+(padL+bw+4)+'" y="'+(y+barH/2+4)+'" font-size="10" fill="#444" font-weight="600">¥'+fmt(d.val)+'</text>';
+      barsHtml += '<text x="'+(padL+bw+4)+'" y="'+(y+barH/2+4)+'" font-size="9" fill="#444" font-weight="600">¥'+fmt(d.val)+'</text>';
     }
-    // 图例行
-    leg.innerHTML += '<div class="yr-legend-item"><span class="yr-legend-dot" style="background:'+color+'"></span><span>'+escHtml(d.name)+' ¥'+fmt(d.val)+' ('+(d.val*100/total).toFixed(1)+'%)</span></div>';
   });
 
   svg.innerHTML = gridHtml + barsHtml;
@@ -4296,7 +4290,6 @@ function drawYrPie(svgId, legendId, bills, categories, isIncome) {
     if(norm<=5)return 5*mag;
     return 10*mag;
   }
-  function truncateStr(s,len){return s.length>len?s.slice(0,len)+'..':s;}
 }
 
 // ---- 月度趋势折线图 ----
